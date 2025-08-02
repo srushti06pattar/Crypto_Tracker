@@ -1,0 +1,56 @@
+.orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+  animation: rotate 10s linear infinite;
+}
+
+.orbit1 {
+  transform: translate(-50%, -130px);
+  animation-delay: 10s;
+}
+
+.orbit2 {
+  transform: translate(-150px, -50%);
+  animation-delay: 12s;
+}
+
+.orbit3 {
+  transform: translate(100px, -50%);
+  animation-delay: 14s;
+}
+
+/* Orbitary Circle Tracks */
+.orbit-track {
+  position: absolute;
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.orbit-track1 {
+  width: 360px;
+  height: 260px;
+}
+
+.orbit-track2 {
+  width: 300px;
+  height: 200px;
+}
+
+.orbit-track3 {
+  width: 250px;
+  height: 150px;
+}
+
+@keyframes rotate {
+  0% {
+    transform: rotate(0deg) translateX(120px) rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg) translateX(120px) rotate(-360deg);
+  }
+}
