@@ -10,6 +10,7 @@ const Sidebar = () => {
         <li><Link to="/portfolio">Portfolio</Link></li>
         <li><Link to="/watchlist">Watchlist</Link></li>
         <li><Link to="/profile">Profile</Link></li>
+        <li><Link to="/transactions">Transaction</Link></li>
       </ul>
     </aside>
   );

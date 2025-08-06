@@ -1,243 +1,201 @@
-import { useState, useEffect, useContext } from 'react';
-import axios from 'axios';
-import { AuthContext } from '../Components/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { Line } from 'react-chartjs-2';
-import {
-  Chart as ChartJS,
-  LineElement,
-  PointElement,
-  BarElement,
-  CategoryScale,
-  LinearScale,
-  Tooltip,
-  Legend
-} from 'chart.js';
-
-ChartJS.register(
-  LineElement,
-  PointElement,
-  BarElement,
-  CategoryScale,
-  LinearScale,
-  Tooltip,
-  Legend
-);
+import React, { useState, useEffect, useContext } from "react";
+import axios from "axios";
+import { AuthContext } from "../Components/AuthContext";
+import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
+import { Sparklines, SparklinesLine } from "react-sparklines";
 
 const Portfolio = () => {
-  const { currentUser, logout } = useContext(AuthContext);
+  const { currentUser } = useContext(AuthContext);
+  const navigate = useNavigate();
   const [coins, setCoins] = useState([]);
   const [formData, setFormData] = useState({
-    symbol: '',
-    quantity: '',
-    avgBuyPrice: '',
+    symbol: "",
+    quantity: "",
+    price: "",
+    type: "buy",
   });
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-      localStorage.removeItem('user');
-      window.location.href = '/login';
-    } catch (err) {
-      console.error('Logout failed:', err);
-    }
-  };
-
-  if (!currentUser?.token) {
-    return <p className="text-red-500 p-4">Please log in to view your portfolio.</p>;
-  }
 
   const fetchPortfolio = async () => {
     try {
-      const res = await axios.get('http://localhost:4000/api/portfolio', {
-        headers: {
-          Authorization: `Bearer ${currentUser?.token}`,
-        },
+      const res = await axios.get("http://localhost:4000/api/portfolio", {
+        headers: { Authorization: `Bearer ${currentUser?.token}` },
       });
       setCoins(res.data.coins);
     } catch (err) {
-      console.error('Error fetching portfolio:', err.response?.data || err.message);
+      console.error("Error fetching portfolio:", err);
     }
   };
 
   useEffect(() => {
-    if (currentUser?.token) {
-      fetchPortfolio();
-    }
-  }, [currentUser]);
+    fetchPortfolio();
+  }, []);
 
-  const handleAddCoin = async (e) => {
+  const handleTrade = async (e) => {
     e.preventDefault();
-    const { symbol, quantity, avgBuyPrice } = formData;
-    if (!symbol || !quantity || !avgBuyPrice) return;
-
-    try {
-      const res = await axios.get(`http://localhost:4000/api/coin/${symbol}`, {
-        headers: {
-          Authorization: `Bearer ${currentUser?.token}`,
-        },
-      });
-
-      const { id, name, symbol: fetchedSymbol } = res.data;
-
-      const payload = {
-        coinId: id,
-        name,
-        symbol: fetchedSymbol,
-        quantity: Number(quantity),
-        avgBuyPrice: Number(avgBuyPrice),
-      };
-
-      await axios.post('http://localhost:4000/api/portfolio', payload, {
-        headers: {
-          Authorization: `Bearer ${currentUser?.token}`,
-        },
-      });
-
-      setFormData({ symbol: '', quantity: '', avgBuyPrice: '' });
-      fetchPortfolio();
-    } catch (err) {
-      console.error('Error adding coin:', err.response?.data || err.message);
-      alert('Invalid symbol or failed to add coin.');
+    const { symbol, quantity, price, type } = formData;
+    if (!symbol || !quantity || !price) {
+      toast.error("Please fill in all fields");
+      return;
     }
-  };
 
-  const handleRemoveCoin = async (coinId) => {
     try {
-      await axios.delete(`http://localhost:4000/api/portfolio/${coinId}`, {
-        headers: {
-          Authorization: `Bearer ${currentUser?.token}`,
+      const coinRes = await axios.get(
+        `http://localhost:4000/api/coin/${symbol}`
+      );
+      const { id, name, symbol: coinSymbol } = coinRes.data;
+
+      const tradeRes = await axios.post(
+        "http://localhost:4000/api/portfolio/trade",
+        {
+          coinId: id,
+          name,
+          symbol: coinSymbol,
+          quantity: Number(quantity),
+          price: Number(price),
+          type,
         },
-      });
-      fetchPortfolio();
+        { headers: { Authorization: `Bearer ${currentUser?.token}` } }
+      );
+
+      toast.success(`${type === "buy" ? "Bought" : "Sold"} successfully`);
+      setCoins(tradeRes.data.portfolio.coins);
+      setFormData({ symbol: "", quantity: "", price: "", type: "buy" });
     } catch (err) {
-      console.error('Error removing coin:', err.response?.data || err.message);
+      toast.error(err.response?.data?.error || "Trade failed");
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-6 text-white">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold">Your Portfolio</h2>
-        <button
-          onClick={handleLogout}
-          className="px-4 py-2 bg-red-500 hover:bg-red-600 rounded"
-        >
-          Logout
-        </button>
-      </div>
+    <div className="max-w-6xl mx-auto p-6 text-white">
+      <h2 className="text-3xl font-bold mb-8 text-center">📊 My Portfolio</h2>
 
-      <form onSubmit={handleAddCoin} className="space-y-4 mb-8">
-        <input
-          type="text"
-          placeholder="Coin ID (e.g., bitcoin)"
-          value={formData.symbol}
-          onChange={(e) => setFormData({ ...formData, symbol: e.target.value })}
-          className="w-full px-4 py-2 rounded bg-gray-800"
-        />
-        <input
-          type="number"
-          placeholder="Quantity"
-          value={formData.quantity}
-          onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-          className="w-full px-4 py-2 rounded bg-gray-800"
-        />
-        <input
-          type="number"
-          placeholder="Average Buy Price (USD)"
-          value={formData.avgBuyPrice}
-          onChange={(e) => setFormData({ ...formData, avgBuyPrice: e.target.value })}
-          className="w-full px-4 py-2 rounded bg-gray-800"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 rounded"
-        >
-          Add Coin
+      {/* Trade Form */}
+      <form
+        onSubmit={handleTrade}
+        className="space-y-4 mb-10 bg-gray-900/80 backdrop-blur-md p-6 rounded-xl shadow-lg border border-gray-800"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <input
+            type="text"
+            placeholder="Enter Coin ID or Symbol (e.g., bitcoin)"
+            value={formData.symbol}
+            onChange={(e) =>
+              setFormData({ ...formData, symbol: e.target.value.toLowerCase() })
+            }
+            className="w-full p-3 rounded-lg bg-gray-800 border border-gray-700 focus:border-emerald-400 outline-none placeholder-gray-500"
+          />
+          <input
+            type="number"
+            placeholder="Quantity (e.g., 1.5)"
+            value={formData.quantity}
+            onChange={(e) =>
+              setFormData({ ...formData, quantity: e.target.value })
+            }
+            className="w-full p-3 rounded-lg bg-gray-800 border border-gray-700 focus:border-emerald-400 outline-none placeholder-gray-500"
+          />
+          <input
+            type="number"
+            placeholder="Price per Coin in USD"
+            value={formData.price}
+            onChange={(e) =>
+              setFormData({ ...formData, price: e.target.value })
+            }
+            className="w-full p-3 rounded-lg bg-gray-800 border border-gray-700 focus:border-emerald-400 outline-none placeholder-gray-500"
+          />
+          <select
+            value={formData.type}
+            onChange={(e) =>
+              setFormData({ ...formData, type: e.target.value })
+            }
+            className="w-full p-3 rounded-lg bg-gray-800 border border-gray-700 focus:border-emerald-400 outline-none text-gray-300"
+          >
+            <option value="buy">Buy</option>
+            <option value="sell">Sell</option>
+          </select>
+        </div>
+        <button className="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 py-3 rounded-lg font-semibold shadow-md transition-all duration-300">
+          {formData.type === "buy" ? "Buy Coin" : "Sell Coin"}
         </button>
       </form>
 
+      {/* Portfolio Table */}
       {coins.length === 0 ? (
-        <p className="text-gray-400">No coins in your portfolio yet.</p>
+        <p className="text-gray-400 text-center">No coins in portfolio yet</p>
       ) : (
-        <ul className="space-y-4">
-          {coins.map((coin) => (
-           <div className="w-full sm:w-40 border border-cyan-400 bg-gray-800 p-1 rounded">
-             <li
-              key={coin._id}
-              className="bg-gray-900 p-4 rounded flex flex-col sm:flex-row justify-between gap-4 items-start sm:items-center"
-            >
-              <div className="flex-1">
-                <p className="font-semibold">
-                  {coin.name} ({coin.symbol.toUpperCase()})
-                </p>
-                <p className="text-sm text-gray-400">
-                  Quantity: {coin.quantity} | Avg Buy: ${coin.avgBuyPrice}
-                </p>
-                <p className="text-sm text-gray-400">
-                  Current Price: ${coin.currentPrice ?? 'N/A'} | P/L:{' '}
-                  {coin.currentPrice ? (
-                    <span
-                      className={
-                        coin.currentPrice * coin.quantity - coin.avgBuyPrice * coin.quantity >= 0
-                          ? 'text-green-400'
-                          : 'text-red-400'
-                      }
-                    >
-                      $
-                      {(
-                        coin.currentPrice * coin.quantity -
-                        coin.avgBuyPrice * coin.quantity
-                      ).toFixed(2)}
-                    </span>
-                  ) : (
-                    'N/A'
-                  )}
-                </p>
-              </div>
-
-              <div className="w-full sm:w-40">
-                {coin.sparkline && coin.sparkline.length > 0 && (
-                  <Line
-                    data={{
-                      labels: coin.sparkline.map((_, i) => i),
-                      datasets: [
-                        {
-                          data: coin.sparkline,
-                          borderColor: 'rgba(0, 255, 204, 1)',
-                          borderWidth: 1,
-                          fill: false,
-                          pointRadius: 0,
-                        },
-                      ],
-                    }}
-                    options={{
-                      responsive: true,
-                      plugins: {
-                        legend: { display: false },
-                        tooltip: { enabled: false },
-                      },
-                      scales: {
-                        x: { display: false },
-                        y: { display: false },
-                      },
-                    }}
-                  />
-                )}
-              </div>
-
-              <button
-                onClick={() => handleRemoveCoin(coin.coinId)}
-                className="text-red-500 hover:text-red-600 self-start sm:self-auto"
-              >
-                Remove
-              </button>
-            </li>
-           </div>
-          ))}
-        </ul>
+        <div className="overflow-x-auto rounded-lg border border-gray-800 shadow-lg">
+          <table className="w-full text-left bg-gray-900/70 backdrop-blur-md">
+            <thead>
+              <tr className="text-gray-400 border-b border-gray-800">
+                <th className="p-4">Coin</th>
+                <th className="p-4">Quantity</th>
+                <th className="p-4">Avg Buy Price</th>
+                <th className="p-4">Current Price</th>
+                <th className="p-4">Profit / Loss</th>
+                <th className="p-4">Trend (7d)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {coins.map((coin) => {
+                const profitLossColor =
+                  coin.profitOrLoss > 0
+                    ? "text-green-400"
+                    : coin.profitOrLoss < 0
+                    ? "text-red-400"
+                    : "text-gray-300";
+                return (
+                  <tr
+                    key={coin._id}
+                    className="border-t border-gray-800 hover:bg-gray-800/40 transition-all"
+                  >
+                    <td className="p-4 font-medium">
+                      {coin.name} ({coin.symbol.toUpperCase()})
+                    </td>
+                    <td className="p-4">{coin.quantity}</td>
+                    <td className="p-4">${coin.avgBuyPrice}</td>
+                    <td className="p-4">
+                      {coin.currentPrice ? `$${coin.currentPrice}` : "—"}
+                    </td>
+                    <td className={`p-4 font-semibold ${profitLossColor}`}>
+                      {coin.profitOrLoss !== null &&
+                      coin.profitOrLoss !== undefined
+                        ? `$${coin.profitOrLoss.toFixed(2)}`
+                        : "—"}
+                    </td>
+                    <td className="p-4">
+                      {coin.sparkline && coin.sparkline.length > 0 ? (
+                        <Sparklines
+                          data={coin.sparkline}
+                          svgWidth={100}
+                          svgHeight={30}
+                          margin={2}
+                        >
+                          <SparklinesLine
+                            color={coin.profitOrLoss >= 0 ? "#10B981" : "#EF4444"}
+                            style={{ fill: "none", strokeWidth: 2 }}
+                          />
+                        </Sparklines>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
+
+      {/* Navigate to Transactions */}
+      <div className="text-center mt-8">
+        <button
+          onClick={() => navigate("/transactions")}
+          className="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 py-2 px-6 rounded-lg shadow-md transition-all duration-300"
+        >
+          View Transaction History
+        </button>
+      </div>
     </div>
   );
 };

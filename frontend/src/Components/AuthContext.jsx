@@ -30,12 +30,11 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       const res = await axios.post("http://localhost:4000/api/auth/register", userData, { withCredentials: true });
-      const userWithToken={
-       ...res.data.user,
-       token:res.data.token, // Adjust based on your backend response
-    } ;
-    localStorage.setItem("user",JSON.stringify(userWithToken));
-    setCurrentUser(userWithToken);
+      if (!res.data.success) {
+      throw new Error(res.data.message);
+    }
+    return res.data;
+    
 
     }
      catch (err) {
@@ -45,16 +44,19 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Logout function
-  const logout = async () => {
- try{
-   await axios.post("http://localhost:4000/api/auth/logout", {}, { withCredentials: true });
+  // Logout function
+const logout = async () => {
+  try {
+    await axios.post("http://localhost:4000/api/auth/logout", {}, { withCredentials: true });
+  } catch (err) {
+    console.log("logout error", err);
+  } finally {
+    localStorage.removeItem("user");
     setCurrentUser(null);
- }catch(err){
-  console.log("logout error",err);
-  localStorage.removeItem("user"); // 🔥 This line is crucial
-  setCurrentUser(null);
- };
-  };
+  }
+};
+
+
 
 
 

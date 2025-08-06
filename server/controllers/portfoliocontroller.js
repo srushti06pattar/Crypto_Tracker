@@ -1,4 +1,5 @@
 import Portfolio from '../models/Portfolio.js';
+import Transaction from '../models/Transactionmodel.js';
 import { getCoinData } from '../utils/getCoinPrice.js';
 
 // ✅ GET /api/portfolio - Get user's portfolio with live prices and profit/loss
@@ -35,33 +36,69 @@ export const getPortfolio = async (req, res) => {
   }
 };
 
-// ✅ POST /api/portfolio - Add or update a coin in the portfolio
-export const addCoin = async (req, res) => {
-  const { coinId, symbol, name, quantity, avgBuyPrice } = req.body;
+// ✅ POST /api/portfolio/trade - Buy or sell a coin
+export const tradeCoin = async (req, res) => {
+  const { coinId, symbol, name, quantity, price, type } = req.body;
+
+  if (!coinId || !symbol || !name || !quantity || !price || !type) {
+    return res.status(400).json({ error: 'All fields are required' });
+  }
 
   try {
     let portfolio = await Portfolio.findOne({ userId: req.user.id });
-
     if (!portfolio) {
       portfolio = new Portfolio({ userId: req.user.id, coins: [] });
     }
 
+    // ✅ Include name & symbol in Transaction
+    const transaction = new Transaction({
+      userId: req.user.id,
+      coinId,
+      symbol,
+      name,
+      type,
+      amount: quantity,
+      price,
+    });
+    await transaction.save();
+
     const existing = portfolio.coins.find((c) => c.coinId === coinId);
 
-    if (existing) {
-      const totalQty = existing.quantity + quantity;
-      existing.avgBuyPrice =
-        ((existing.avgBuyPrice * existing.quantity) + (avgBuyPrice * quantity)) / totalQty;
-      existing.quantity = totalQty;
-    } else {
-      portfolio.coins.push({ coinId, symbol, name, quantity, avgBuyPrice });
+    if (type === 'buy') {
+      if (existing) {
+        const totalQty = existing.quantity + quantity;
+        existing.avgBuyPrice =
+          ((existing.avgBuyPrice * existing.quantity) + (price * quantity)) / totalQty;
+        existing.quantity = totalQty;
+      } else {
+        portfolio.coins.push({ coinId, symbol, name, quantity, avgBuyPrice: price });
+      }
+    } 
+    else if (type === 'sell') {
+      if (!existing) {
+        return res.status(400).json({ error: 'Coin not in portfolio' });
+      }
+      if (existing.quantity < quantity) {
+        return res.status(400).json({ error: 'Not enough quantity to sell' });
+      }
+
+      existing.quantity -= quantity;
+
+      if (existing.quantity === 0) {
+        portfolio.coins = portfolio.coins.filter((c) => c.coinId !== coinId);
+      }
     }
 
     await portfolio.save();
-    res.json({ message: 'Coin added/updated', portfolio });
+
+    res.json({ 
+      message: `${type} transaction completed`, 
+      portfolio, 
+      transaction  // ✅ Return transaction too
+    });
   } catch (err) {
-    console.error('Error in addCoin:', err.message);
-    res.status(500).json({ error: 'Failed to add coin' });
+    console.error('Error in tradeCoin:', err.message);
+    res.status(500).json({ error: 'Failed to process trade' });
   }
 };
 

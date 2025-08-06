@@ -24,7 +24,9 @@ const Login = () => {
       toast.success('Login successful! 🎉');
       navigate('/dashboard');
     } catch (error) {
-      toast.error('Invalid credentials');
+      const message =
+      error.response?.data?.message || "Something went wrong, please try again.";
+    toast.error(message);
     }
   };
 
@@ -107,7 +109,7 @@ const Login = () => {
             <FaGoogle /> Login with Google
           </button>
           <p className="mt-4 text-center text-sm text-gray-400">
-            Don’t have an account? <span className="text-blue-400 cursor-pointer hover:underline">Register</span>
+            Don't Have an Account? <a href="/register" className="text-blue-400 hover:underline">Register</a>
           </p>
         </div>
       </div>

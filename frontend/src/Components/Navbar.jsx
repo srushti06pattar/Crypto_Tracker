@@ -1,112 +1,91 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useContext } from "react";
 import { Menu, X } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
+import { useNavigate, useLocation } from "react-router-dom";
+import { AuthContext } from "./AuthContext";
+import "./Navbar.css";
+import { FaBitcoin } from "react-icons/fa";
 
 const Navbar = () => {
-
   const navigate = useNavigate();
+  const location = useLocation();
+  const { currentUser, logout } = useContext(AuthContext);
   const [isOpen, setIsOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("home");
+  const [highlightStyle, setHighlightStyle] = useState({});
+  const navRefs = useRef([]);
 
-  const navLinks = ["Home", "Features", "Portfolio", "Pricing", "About"];
+  const navLinks = [
+    { name: "Home", path: "/" },
+    { name: "Dashboard", path: "/dashboard" },
+    { name: "Portfolio", path: "/portfolio" },
+    { name: "Watchlist", path: "/watchlist" },
+    { name: "Profile", path: "/profile" },
+  ];
 
-  // Smooth scroll handler
-  const scrollToSection = (id) => {
-    const section = document.getElementById(id);
-    if (section) {
-      section.scrollIntoView({ behavior: "smooth" });
-      setIsOpen(false);
+  // Position highlight when path changes
+  useEffect(() => {
+    const activeIndex = navLinks.findIndex(link => link.path === location.pathname);
+    if (activeIndex !== -1 && navRefs.current[activeIndex]) {
+      const el = navRefs.current[activeIndex];
+      setHighlightStyle({
+        width: `${el.offsetWidth}px`,
+        left: `${el.offsetLeft}px`
+      });
+    }
+  }, [location.pathname]);
+
+  // Auth button
+  const handleAuthClick = () => {
+    if (currentUser) {
+      logout();
+      localStorage.removeItem("user");
+      navigate("/");
+    } else {
+      navigate("/login");
     }
   };
 
-  // Scroll Spy Effect to track current section
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollPosition = window.scrollY + 200;
-      navLinks.forEach((link) => {
-        const section = document.getElementById(link.toLowerCase());
-        if (section && scrollPosition >= section.offsetTop) {
-          setActiveSection(link.toLowerCase());
-        }
-      });
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  const handleSignUp = () => {
-    navigate("/login");
-  };
-
   return (
-    <nav className="fixed top-0 w-full z-50 backdrop-blur-md bg-white/10 shadow-md border-b border-white/20 animate-slideDown">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-        {/* Logo */}
-        <div className="text-2xl font-bold text-white">Bitfolio</div>
+    <nav className="nav-container">
+      <div className="nav-inner">
+        <div
+  className="logo flex items-center gap-1 cursor-pointer"
+  onClick={() => navigate("/")}
+>
+  <FaBitcoin className="text-yellow-400 text-lg" /> {/* Smaller icon */}
+  <span className="font-bold text-white text-lg leading-none">Bitfolio</span>
+</div>
 
         {/* Desktop Menu */}
-        <div className="hidden md:flex space-x-8 text-white">
-          {navLinks.map((link) => (
+        <div className="nav-links">
+          <div className="highlight-circle" style={highlightStyle}></div>
+          {navLinks.map((link, index) => (
             <button
-              key={link}
-              onClick={() => scrollToSection(link.toLowerCase())}
-              className={`relative hover:text-pink-400 transition capitalize ${
-                activeSection === link.toLowerCase() ? "text-pink-400 font-semibold" : ""
-              }`}
+              key={link.name}
+              ref={(el) => (navRefs.current[index] = el)}
+              onClick={() => navigate(link.path)}
+              className={`nav-btn ${location.pathname === link.path ? "active" : ""}`}
             >
-              {link}
-              {activeSection === link.toLowerCase() && (
-                <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-pink-500 animate-pulse" />
-              )}
+              {link.name}
             </button>
           ))}
         </div>
 
-        {/* Sign In button */}
-       
-         <div className="hidden md:block">
+        <div className="auth-btn-wrapper">
           <button
-            onClick={handleSignUp}
-            className="px-5 py-2 bg-gradient-to-r from-purple-600 to-pink-500 rounded-full text-white font-medium hover:opacity-90 transition"
+            onClick={handleAuthClick}
+            className={`auth-btn ${currentUser ? "logout" : "login"}`}
           >
-            Sign In
+            {currentUser ? "Logout" : "Sign In"}
           </button>
         </div>
-       
 
-        {/* Mobile Hamburger */}
+        {/* Mobile Menu Icon */}
         <div className="md:hidden">
           <button onClick={() => setIsOpen(!isOpen)}>
             {isOpen ? <X className="text-white" /> : <Menu className="text-white" />}
           </button>
         </div>
       </div>
-
-      {/* Mobile Menu */}
-      {isOpen && (
-        <div className="md:hidden bg-black bg-opacity-90 px-6 py-4 space-y-4 text-white transition-all duration-300 ease-in-out">
-          {navLinks.map((link) => (
-            <button
-              key={link}
-              onClick={() => scrollToSection(link.toLowerCase())}
-              className={`block w-full text-left hover:text-pink-400 transition capitalize ${
-                activeSection === link.toLowerCase() ? "text-pink-400 font-semibold" : ""
-              }`}
-            >
-              {link}
-            </button>
-          ))}
-        
-            <button
-            onClick={handleSignUp}
-            className="w-full py-2 bg-gradient-to-r from-purple-600 to-pink-500 rounded-full text-white font-medium hover:opacity-90 transition"
-          >
-            Sign In
-          </button>
-       
-        </div>
-      )}
     </nav>
   );
 };
